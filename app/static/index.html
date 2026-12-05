@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Delivery Robot – Staff Console</title>
+<style>
+  :root {
+    --bg: #f4f6f8; --card: #fff; --ink: #1d2733; --muted: #6b7785; --line: #dde3ea;
+    --primary: #0b6e8a; --ok: #1f8a4c; --warn: #c27c0e; --bad: #b8322a; --done: #0b6e8a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { background: var(--primary); color: #fff; padding: 14px 24px; display: flex;
+           align-items: center; justify-content: space-between; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  #conn { font-size: 13px; opacity: .9; }
+  #conn::before { content: "●"; margin-right: 6px; color: #ffb4ad; }
+  #conn.on::before { color: #9ff0bd; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 18px; padding: 18px 24px;
+         max-width: 1300px; margin: 0 auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+          padding: 16px 18px; margin-bottom: 18px; }
+  .card h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .05em;
+             color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px 10px; border: 1px solid var(--line);
+                  border-radius: 6px; font-size: 15px; font-family: inherit; }
+  button { padding: 9px 14px; border: 0; border-radius: 6px; font-size: 14px; cursor: pointer;
+           background: var(--primary); color: #fff; font-weight: 600; font-family: inherit; }
+  button:disabled, button.secondary:disabled, button.danger:disabled { background: #d5dce3; color: #8a96a3; cursor: not-allowed; }
+  button.secondary { background: #e7ecf1; color: var(--ink); }
+  button.danger { background: var(--bad); }
+  .row { display: flex; gap: 8px; align-items: end; }
+  .row > * { flex: 1; }
+  .full { width: 100%; margin-top: 14px; }
+  .msg { font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .msg.err { color: var(--bad); }
+  .pinbox { margin-top: 12px; padding: 12px; background: #eaf6f9; border-radius: 8px; text-align: center; }
+  .pinbox b { font-size: 30px; letter-spacing: .3em; display: block; font-variant-numeric: tabular-nums; }
+  .pinbox small { color: var(--muted); }
+
+  .steps { display: flex; gap: 0; margin: 6px 0 16px; }
+  .step { flex: 1; text-align: center; position: relative; font-size: 12px; color: var(--muted); }
+  .step::before { content: ""; position: absolute; top: 13px; left: -50%; width: 100%; height: 3px;
+                  background: var(--line); z-index: 0; }
+  .step:first-child::before { display: none; }
+  .dot { width: 28px; height: 28px; border-radius: 50%; background: #fff; border: 3px solid var(--line);
+         margin: 0 auto 6px; position: relative; z-index: 1; }
+  .step.done .dot { background: var(--done); border-color: var(--done); }
+  .step.done::before, .step.current::before { background: var(--done); }
+  .step.current .dot { border-color: var(--done); box-shadow: 0 0 0 5px #0b6e8a22; }
+  .step.current { color: var(--ink); font-weight: 600; }
+
+  .statusline { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 13px;
+           font-weight: 600; background: #e7ecf1; }
+  .badge.ok { background: #e2f4ea; color: var(--ok); }
+  .badge.warn { background: #fdf1dc; color: var(--warn); }
+  .badge.bad { background: #fbe4e2; color: var(--bad); }
+  .banner { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #fdf1dc;
+            color: #7a4d05; font-weight: 600; display: none; }
+  .banner.show { display: block; }
+  .bar { height: 10px; background: #e7ecf1; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+  .bar > div { height: 100%; width: 0; background: var(--primary); transition: width .2s; }
+  .barlabel { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .scroll { max-height: 300px; overflow: auto; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .stat { background: #f4f6f8; border-radius: 8px; padding: 10px; }
+  .stat b { font-size: 20px; display: block; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .demo { border-style: dashed; }
+  .demo .row { flex-wrap: wrap; align-items: stretch; }
+  @media (max-width: 900px) { main, .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Hospital Delivery Robot — Staff Console</h1>
+  <span id="conn">offline</span>
+</header>
+
+<main>
+  <!-- LEFT COLUMN -->
+  <div>
+    <section class="card">
+      <h2>Send a delivery</h2>
+      <form id="dispatchForm">
+        <label for="dest">Destination</label>
+        <select id="dest" required></select>
+        <label for="by">Your name</label>
+        <input id="by" required maxlength="60" placeholder="e.g. Pharmacist Anita">
+        <label for="note">Contents / note (optional)</label>
+        <input id="note" maxlength="200" placeholder="e.g. Insulin x2, bed 14">
+        <button class="full" id="sendBtn">Send robot</button>
+      </form>
+      <div class="msg" id="dispatchMsg"></div>
+      <div class="pinbox" id="pinBox" hidden>
+        <small>Unlock PIN for the receiving ward</small>
+        <b id="pinVal"></b>
+        <small>Share this only with the receiving nurse.</small>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>At the robot (ward screen)</h2>
+      <label for="pin">Enter 4-digit PIN</label>
+      <div class="row">
+        <input id="pin" inputmode="numeric" maxlength="4" pattern="\d{4}" placeholder="••••">
+        <button id="unlockBtn" style="flex:0 0 auto">Unlock box</button>
+      </div>
+      <label for="recv">Received by</label>
+      <div class="row">
+        <input id="recv" maxlength="60" placeholder="e.g. Nurse Ravi">
+        <button id="confirmBtn" style="flex:0 0 auto">Confirm receipt</button>
+      </div>
+      <div class="msg" id="robotMsg"></div>
+    </section>
+
+    <section class="card">
+      <h2>Controls</h2>
+      <div class="row">
+        <button class="danger" id="abortBtn">Cancel delivery</button>
+        <button class="secondary" id="resetBtn">Reset robot</button>
+      </div>
+      <div class="msg" id="ctrlMsg"></div>
+    </section>
+
+    <section class="card demo">
+      <h2>Simulation (demo only)</h2>
+      <div class="row">
+        <button class="secondary" data-safety="person">Person ahead</button>
+        <button class="secondary" data-safety="obstacle">Obstacle</button>
+        <button class="secondary" data-safety="clear">Path clear</button>
+      </div>
+      <button class="secondary full" id="failBtn">Make next trip fail</button>
+    </section>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div>
+    <section class="card">
+      <h2>Live status</h2>
+      <div class="steps" id="steps"></div>
+      <div class="statusline">
+        <span class="badge" id="stateBadge">—</span>
+        <span class="badge" id="latchBadge">—</span>
+        <span class="badge" id="safetyBadge">—</span>
+        <span id="deliveryInfo" style="color:var(--muted);font-size:13px"></span>
+      </div>
+      <div class="banner" id="pausedBanner"></div>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="barlabel" id="barLabel">&nbsp;</div>
+    </section>
+
+    <div class="grid2">
+      <section class="card">
+        <h2>Event log (this delivery)</h2>
+        <div class="scroll">
+          <table><thead><tr><th>Time</th><th>Event</th><th>State</th><th>Details</th></tr></thead>
+          <tbody id="events"></tbody></table>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Delivery history</h2>
+        <div class="stats" id="stats"></div>
+        <div class="scroll">
+          <table><thead><tr><th>#</th><th>To</th><th>By</th><th>Outcome</th></tr></thead>
+          <tbody id="history"></tbody></table>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const FLOW = ["WAITING","DISPATCHED","DRIVING","ARRIVED","UNLOCKED","CONFIRMED","RETURNING"];
+const LABEL = {WAITING:"Waiting",DISPATCHED:"Dispatched",DRIVING:"Driving",ARRIVED:"Arrived",
+  UNLOCKED:"Box unlocked",CONFIRMED:"Confirmed",RETURNING:"Returning",FAILED:"Failed",
+  ABORTED:"Cancelled",ERROR:"Error – needs reset"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let waypoints = {}, lastState = null, snap = null;
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    let d = data.detail;
+    if (Array.isArray(d)) d = d.map(x => x.msg).join("; ");
+    throw new Error(d || r.statusText);
+  }
+  return data;
+}
+function say(id, text, err=false) { const el = $(id); el.textContent = text; el.className = "msg" + (err ? " err" : ""); }
+const fmtTime = ts => new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+$("steps").innerHTML = FLOW.map(s => `<div class="step" data-s="${s}"><div class="dot"></div>${LABEL[s]}</div>`).join("");
+
+async function loadWaypoints() {
+  const list = await api("/api/waypoints");
+  list.forEach(w => waypoints[w.id] = w.name);
+  $("dest").innerHTML = list.filter(w => w.id !== "HOME")
+    .map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join("");
+}
+
+function render(s) {
+  snap = s;
+  const st = s.state, idx = FLOW.indexOf(st);
+  document.querySelectorAll(".step").forEach((el, i) => {
+    el.className = "step" + (idx >= 0 && i < idx ? " done" : "") + (i === idx ? " current" : "");
+  });
+  const badge = $("stateBadge");
+  badge.textContent = LABEL[st] || st;
+  badge.className = "badge " + ({FAILED:"bad",ABORTED:"warn",ERROR:"bad",CONFIRMED:"ok",ARRIVED:"ok"}[st] || "");
+  $("latchBadge").textContent = s.latch_locked ? "🔒 Box locked" : "🔓 Box open";
+  $("latchBadge").className = "badge " + (s.latch_locked ? "" : "warn");
+  $("safetyBadge").textContent = "Safety: " + s.safety_status;
+  $("safetyBadge").className = "badge " + (s.safety_status === "clear" ? "ok" : "warn");
+
+  const d = s.delivery;
+  $("deliveryInfo").textContent = d ? `Delivery #${d.id} → ${waypoints[d.destination] || d.destination}` +
+    (d.outcome ? ` (${d.outcome.replace("_"," ")})` : "") : "";
+
+  const pb = $("pausedBanner");
+  pb.className = "banner" + (s.paused ? " show" : "");
+  pb.textContent = s.paused ? `⏸ Paused by safety layer — ${s.safety_status} detected. Will resume when clear.` : "";
+
+  const p = s.progress;
+  if (p && p.total_m > 0) {
+    $("barFill").style.width = (100 * (1 - p.remaining_m / p.total_m)).toFixed(1) + "%";
+    $("barLabel").textContent = `To ${waypoints[p.waypoint] || p.waypoint}: ${p.remaining_m.toFixed(1)} m left of ${p.total_m.toFixed(1)} m`;
+  } else { $("barFill").style.width = "0"; $("barLabel").innerHTML = "&nbsp;"; }
+
+  $("events").innerHTML = s.events.slice().reverse().map(e =>
+    `<tr><td class="mono">${fmtTime(e.ts)}</td><td>${esc(e.trigger)}</td>` +
+    `<td>${e.from_state === e.to_state ? esc(e.to_state) : esc(e.from_state) + " → " + esc(e.to_state)}</td>` +
+    `<td>${esc(e.details)}</td></tr>`).join("");
+
+  $("sendBtn").disabled = st !== "WAITING";
+  $("unlockBtn").disabled = st !== "ARRIVED";
+  $("confirmBtn").disabled = st !== "UNLOCKED";
+  $("abortBtn").disabled = !["DISPATCHED","DRIVING","ARRIVED","UNLOCKED"].includes(st);
+  $("resetBtn").disabled = st !== "ERROR";
+
+  if (st !== lastState) { lastState = st; loadHistory(); if (st === "WAITING") $("pinBox").hidden = true; }
+}
+
+async function loadHistory() {
+  const [rows, stats] = await Promise.all([api("/api/deliveries"), api("/api/stats")]);
+  $("history").innerHTML = rows.map(r =>
+    `<tr><td>${r.id}</td><td>${esc(waypoints[r.destination] || r.destination)}</td>` +
+    `<td>${esc(r.requested_by)}</td><td>${esc((r.outcome || "in progress").replace("_"," "))}</td></tr>`).join("");
+  const card = (v, l) => `<div class="stat"><b>${v ?? "–"}</b><span>${l}</span></div>`;
+  $("stats").innerHTML = card(stats.finished, "Finished") +
+    card(stats.success_rate == null ? null : stats.success_rate + "%", "Success rate") +
+    card(stats.avg_delivery_time_s == null ? null : stats.avg_delivery_time_s + " s", "Avg. delivery time") +
+    card(stats.safety_stops, "Safety stops");
+}
+
+function connect() {
+  const ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = () => { $("conn").textContent = "live"; $("conn").className = "on"; };
+  ws.onmessage = ev => render(JSON.parse(ev.data));
+  ws.onclose = () => { $("conn").textContent = "offline – reconnecting"; $("conn").className = ""; setTimeout(connect, 1500); };
+}
+
+$("dispatchForm").onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/deliveries", {destination: $("dest").value, requested_by: $("by").value.trim(), note: $("note").value.trim()});
+    $("pinVal").textContent = r.pin; $("pinBox").hidden = false;
+    say("dispatchMsg", `Delivery #${r.delivery_id} dispatched.`);
+  } catch (err) { say("dispatchMsg", err.message, true); }
+};
+$("unlockBtn").onclick = async () => {
+  try { await api("/api/unlock", {pin: $("pin").value.trim()}); $("pin").value = ""; say("robotMsg", "Box unlocked. Take the items, then confirm."); }
+  catch (err) { say("robotMsg", err.message, true); }
+};
+$("confirmBtn").onclick = async () => {
+  try { await api("/api/confirm", {received_by: $("recv").value.trim()}); $("recv").value = ""; say("robotMsg", "Receipt confirmed. Robot returning."); }
+  catch (err) { say("robotMsg", err.message, true); }
+};
+$("abortBtn").onclick = async () => {
+  try { await api("/api/abort", {}); say("ctrlMsg", "Delivery cancelled. Robot returning."); }
+  catch (err) { say("ctrlMsg", err.message, true); }
+};
+$("resetBtn").onclick = async () => {
+  try { await api("/api/reset", {}); say("ctrlMsg", "Robot reset."); }
+  catch (err) { say("ctrlMsg", err.message, true); }
+};
+document.querySelectorAll("[data-safety]").forEach(b => b.onclick = () => api("/api/sim/safety", {status: b.dataset.safety}));
+$("failBtn").onclick = async () => { await api("/api/sim/fail_next", {}); say("ctrlMsg", "Next trip will fail halfway."); };
+
+loadWaypoints().then(connect);
+</script>
+</body>
+</html>
